@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Helios Java Agent Benchmark · Standard Applied</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=switzer@400,500,600&display=swap">
+<script>
+  (function () {
+    var stored = null;
+    try { stored = localStorage.getItem('theme'); } catch (e) {}
+    var resolved;
+    if (stored === 'light' || stored === 'paper') {
+      resolved = 'paper';
+    } else if (stored === 'dark' || stored === 'cyanotype' || stored === 'ink') {
+      resolved = 'ink';
+    } else {
+      resolved = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'ink' : 'paper';
+    }
+    document.documentElement.setAttribute('data-theme', resolved);
+  })();
+</script>
+<style>
+/* Standard Applied (SAIL) Paper & Ink design system */
+:root {
+  --sail-font-display: "Newsreader", Georgia, "Times New Roman", serif;
+  --sail-font-body: "Newsreader", Georgia, "Times New Roman", serif;
+  --sail-font-sans: "Switzer", -apple-system, "Segoe UI", system-ui, sans-serif;
+  --sail-font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  --sail-weight-display: 400;
+  --sail-tracking-display: -0.012em;
+  --sail-tracking-mono-eyebrow: 0.2em;
+
+  --sail-paper: oklch(98.5% .003 240);
+  --sail-paper-lift: oklch(99.8% .002 240);
+  --sail-ink-fg: oklch(18% .012 250);
+  --sail-graphite: oklch(36% .012 250);
+  --sail-pencil: oklch(55% .01 250);
+  --sail-rule: oklch(18% .012 250 / .12);
+  --sail-rule-strong: oklch(18% .012 250 / .22);
+  --sail-grid: oklch(18% .012 250 / .06);
+
+  --sail-ink: oklch(16% .01 250);
+  --sail-ink-lift: oklch(20% .012 250);
+  --sail-ink-on: oklch(96% .012 80);
+  --sail-ink-muted: oklch(96% .012 80 / .78);
+  --sail-ink-sub: oklch(96% .012 80 / .55);
+  --sail-ink-rule: oklch(95% .01 80 / .14);
+  --sail-ink-grid: oklch(95% .01 80 / .07);
+
+  --sail-flare: oklch(66% .22 33);
+  --sail-flare-deep: oklch(58% .20 30);
+  --sail-flare-soft: oklch(72% .18 35);
+
+  --sail-bg: var(--sail-paper);
+  --sail-bg-lift: var(--sail-paper-lift);
+  --sail-fg: var(--sail-ink-fg);
+  --sail-fg-muted: var(--sail-graphite);
+  --sail-fg-sub: var(--sail-pencil);
+  --sail-border: var(--sail-rule);
+  --sail-border-strong: var(--sail-rule-strong);
+  --sail-grid-line: var(--sail-grid);
+  --sail-accent: var(--sail-flare);
+  --sail-accent-text: var(--sail-flare-deep);
+  --sail-helios-tint: color-mix(in oklch, var(--sail-flare) 6%, var(--sail-bg-lift));
+
+  --good: oklch(46% .13 155);
+  --bad: oklch(53% .19 25);
+  --warn: oklch(53% .14 74);
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="paper"]):not([data-theme="light"]) {
+    --sail-bg: var(--sail-ink);
+    --sail-bg-lift: var(--sail-ink-lift);
+    --sail-fg: var(--sail-ink-on);
+    --sail-fg-muted: var(--sail-ink-muted);
+    --sail-fg-sub: var(--sail-ink-sub);
+    --sail-border: var(--sail-ink-rule);
+    --sail-border-strong: oklch(95% .01 80 / .24);
+    --sail-grid-line: var(--sail-ink-grid);
+    --sail-accent: var(--sail-flare);
+    --sail-accent-text: var(--sail-flare-soft);
+    --sail-helios-tint: color-mix(in oklch, var(--sail-flare) 10%, var(--sail-bg-lift));
+    --good: oklch(74% .14 155);
+    --bad: oklch(71% .17 25);
+    --warn: oklch(79% .13 78);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="ink"],
+:root[data-theme="dark"] {
+  --sail-bg: var(--sail-ink);
+  --sail-bg-lift: var(--sail-ink-lift);
+  --sail-fg: var(--sail-ink-on);
+  --sail-fg-muted: var(--sail-ink-muted);
+  --sail-fg-sub: var(--sail-ink-sub);
+  --sail-border: var(--sail-ink-rule);
+  --sail-border-strong: oklch(95% .01 80 / .24);
+  --sail-grid-line: var(--sail-ink-grid);
+  --sail-accent: var(--sail-flare);
+  --sail-accent-text: var(--sail-flare-soft);
+  --sail-helios-tint: color-mix(in oklch, var(--sail-flare) 10%, var(--sail-bg-lift));
+  --good: oklch(74% .14 155);
+  --bad: oklch(71% .17 25);
+  --warn: oklch(79% .13 78);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html {
+  scrollbar-width: thin;
+  scrollbar-color: var(--sail-border-strong) var(--sail-bg);
+}
+body {
+  background: var(--sail-bg);
+  color: var(--sail-fg);
+  font: 400 1.0625rem/1.65 var(--sail-font-body);
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+}
+.page {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding-block: 28px 72px;
+  padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 44px;
+}
+
+/* Masthead bar */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--sail-border);
+  font-family: var(--sail-font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: var(--sail-tracking-mono-eyebrow);
+  text-transform: uppercase;
+  color: var(--sail-fg-sub);
+}
+.topbar a {
+  color: var(--sail-fg);
+  text-decoration: none;
+  font-weight: 500;
+  transition: color 0.2s;
+}
+.topbar a:hover { color: var(--sail-accent); }
+.brand-dot { color: var(--sail-accent); margin-right: 6px; }
+.theme-btn {
+  appearance: none;
+  background: var(--sail-bg-lift);
+  color: var(--sail-fg-muted);
+  border: 1px solid var(--sail-border-strong);
+  font-family: var(--sail-font-mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  padding: 5px 10px;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+}
+.theme-btn:hover { color: var(--sail-fg); border-color: var(--sail-accent); }
+
+section { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.eyebrow {
+  font-family: var(--sail-font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: var(--sail-tracking-mono-eyebrow);
+  text-transform: uppercase;
+  color: var(--sail-fg-sub);
+  margin: 0;
+}
+.eyebrow .sig { color: var(--sail-accent); }
+
+h1 {
+  font-family: var(--sail-font-display);
+  font-weight: var(--sail-weight-display);
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  line-height: 1.12;
+  letter-spacing: var(--sail-tracking-display);
+  color: var(--sail-fg);
+  margin: 0;
+  text-wrap: balance;
+}
+h2 {
+  font-family: var(--sail-font-display);
+  font-weight: var(--sail-weight-display);
+  font-size: clamp(1.35rem, 2.2vw, 1.65rem);
+  line-height: 1.2;
+  letter-spacing: var(--sail-tracking-display);
+  color: var(--sail-fg);
+  margin: 0;
+  text-wrap: balance;
+}
+p, ul { margin: 0; max-width: 72ch; color: var(--sail-fg-muted); }
+header p:not(.meta):not(.eyebrow) { font-size: 1.125rem; line-height: 1.65; }
+header p.lead { color: var(--sail-fg); }
+ul { padding-left: 1.25em; display: flex; flex-direction: column; gap: 8px; }
+li::marker { color: var(--sail-fg-sub); }
+strong { color: var(--sail-fg); font-weight: 600; }
+
+.meta {
+  font-family: var(--sail-font-mono);
+  font-size: 0.78rem;
+  line-height: 1.6;
+  color: var(--sail-fg-sub);
+  max-width: none;
+}
+.note {
+  font-family: var(--sail-font-sans);
+  font-size: 0.85rem;
+  line-height: 1.6;
+  color: var(--sail-fg-sub);
+  max-width: 80ch;
+}
+
+code {
+  font-family: var(--sail-font-mono);
+  font-size: 0.84em;
+  background: var(--sail-bg-lift);
+  border: 1px solid var(--sail-border);
+  color: var(--sail-fg);
+  padding: 0.08em 0.35em;
+  border-radius: 2px;
+}
+
+/* Tables (matches .s-paper-table) */
+.scroll {
+  overflow-x: auto;
+  background: var(--sail-bg-lift);
+  border: 1px solid var(--sail-border);
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-family: var(--sail-font-sans);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+th, td {
+  padding: 9px 12px;
+  text-align: right;
+  border-bottom: 1px solid var(--sail-border);
+  white-space: nowrap;
+}
+tr:last-child td { border-bottom: 0; }
+th {
+  font-family: var(--sail-font-mono);
+  font-weight: 500;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sail-fg-sub);
+  background: var(--sail-bg);
+  border-bottom: 1px solid var(--sail-border-strong);
+}
+th:first-child, td:first-child {
+  text-align: left;
+  white-space: normal;
+  min-width: 12.5rem;
+}
+td {
+  font-family: var(--sail-font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--sail-fg-muted);
+}
+td:first-child {
+  font-family: var(--sail-font-sans);
+  color: var(--sail-fg);
+}
+.h { background: var(--sail-helios-tint); }
+th.h {
+  color: var(--sail-accent-text);
+  background: color-mix(in oklch, var(--sail-flare) 9%, var(--sail-bg));
+}
+td.h { color: var(--sail-fg); }
+.best { font-weight: 600; color: var(--good); }
+td.h.best { color: var(--good); }
+.bad { color: var(--bad); }
+.warn { color: var(--warn); }
+
+table.text td {
+  font-family: var(--sail-font-sans);
+  text-align: left;
+  white-space: normal;
+  min-width: 8.5rem;
+  vertical-align: top;
+}
+table.text th { text-align: left; }
+
+/* Throughput bar chart */
+.bars {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr 5.5rem;
+  gap: 10px 14px;
+  align-items: center;
+  font-family: var(--sail-font-sans);
+  font-size: 0.875rem;
+  background: var(--sail-bg-lift);
+  border: 1px solid var(--sail-border);
+  padding: 18px 20px;
+}
+.bars .lbl { color: var(--sail-fg); font-weight: 500; }
+.bars .lbl.hl { color: var(--sail-accent-text); font-weight: 600; }
+.bars .track { background: var(--sail-grid-line); height: 12px; }
+.bars .fill { background: var(--sail-fg-sub); opacity: 0.45; height: 12px; }
+.bars .fill.hl { background: var(--sail-accent); opacity: 1; }
+.bars .v {
+  font-family: var(--sail-font-mono);
+  font-size: 0.85rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--sail-fg-muted);
+}
+.bars .v.hl { color: var(--sail-fg); font-weight: 600; }
+
+/* Footer */
+footer {
+  margin-top: 8px;
+  padding-top: 20px;
+  border-top: 1px solid var(--sail-border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: var(--sail-font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: var(--sail-tracking-mono-eyebrow);
+  text-transform: uppercase;
+  color: var(--sail-fg-sub);
+}
+footer a {
+  color: var(--sail-fg-muted);
+  text-decoration: none;
+  border-bottom: 1px solid var(--sail-border-strong);
+  padding-bottom: 1px;
+  transition: color 0.15s, border-color 0.15s;
+}
+footer a:hover { color: var(--sail-accent); border-color: var(--sail-accent); }
+</style>
+</head>
+<body>
+<div class="page">
+<div class="topbar">
+  <div><span class="brand-dot" aria-hidden="true">■</span><a href="https://standardapplied.com/">Standard Applied</a> · Helios Benchmark</div>
+  <button class="theme-btn" id="theme-toggle" type="button" aria-label="Toggle Paper and Ink theme">Paper / Ink</button>
+</div>
+
+<header>
+  <section>
+    <p class="eyebrow"><span class="sig">§</span> · Java Agent Framework Benchmark · December 2026</p>
+    <h1>Helios against five Java agent frameworks</h1>
+    <p class="meta">8 December 2026 · Helios 3.2.2 · LangChain4j 1.24.1 · Google ADK 1.16.0 · Spring AI 2.1.0 (Boot 4.2.0) · LangGraph4j 1.9.11 (LC4j 1.24.0) · Embabel 1.5.4 (Spring AI 2.0.1, Boot 4.1.1) · Temurin JDK 25.0.5.1 · <code>-Xmx1g</code> · 8 online CPUs (AMD Ryzen 9 7950X3D)</p>
+    <p class="lead">Helios 3.2.2 finishes first on sustained throughput, CPU per session, allocation, GC pause time, peak RSS, concurrent latency, classpath footprint, and fault handling. In the 10-minute soak at 50 concurrent sessions, Helios edges out LangChain4j by 3.4% on throughput and 5% on CPU per session while allocating 35% less memory and spending 37% less time in GC pauses — and does so while sending prompt-cache markers, enforcing stream idle and tool timeouts, and validating the final answer against a JSON Schema. Against the other four frameworks, Helios delivers 1.7× the sustained throughput of Google ADK, 2.0× Spring AI, and 3.0× LangGraph4j and Embabel.</p>
+    <p>Helios is the only framework of the six that completed all four fault cases without hanging or dropping a retryable 529. Where LangChain4j still leads is single-threaded median latency (0.59 ms vs 0.82 ms on short sessions, though Helios has tighter p99) and zero virtual-thread creation inside the framework (Helios starts 29.4 virtual threads per session, down from 270 in 3.1.0). Google ADK uses the fewest platform threads (52 peak).</p>
+  </section>
+</header>
+
+<section>
+  <p class="eyebrow"><span class="sig">§ 01</span> · Methodology</p>
+  <h2>What was measured and how</h2>
+  <p>Each framework implements the same matchmaking agent (<code>BRIEF.md</code>) against a scripted Anthropic Messages API server on localhost: two tools (<code>search_profiles</code>, <code>get_profile</code>), the framework's own tool-calling loop, and a typed <code>Recommendation</code> record at the end. A short session runs 3 model calls and 2 tool calls; a long session runs 25 model calls and 40 tool calls. Every timed workload runs an 80% short / 20% long mix. The scripted server replies immediately with deterministic SSE or JSON payloads, so every figure measures framework overhead rather than model inference time.</p>
+  <ul>
+    <li><strong>Environment:</strong> Ubuntu 24.04.5 LTS (Linux 6.8.0-149-generic x86_64), 8 online CPUs on an AMD Ryzen 9 7950X3D (cgroup <code>cpu.max: max 100000</code>, 22 GiB RAM), Eclipse Temurin OpenJDK 25.0.5.1, <code>-Xmx1g</code>. Exact output is recorded in <code>raw/runs-2026-12d/environment.txt</code>.</li>
+    <li><strong>Warm-up &amp; alternating rounds:</strong> Every <code>single</code>, <code>concurrent</code>, and <code>soak</code> run warms up for at least 10 seconds and at least 200 mixed short+long sessions before measurement starts. All six frameworks alternate across 3 rounds per workload; every table reports the median across 3 runs (full <code>median (min–max)</code> ranges are in <code>raw/tables-2026-12d.md</code>).</li>
+    <li><strong>Constant-memory measurement:</strong> <code>RunStats</code> aggregates latencies into a fixed-size log-linear histogram (~45 KiB per script) and retains zero per-session objects in heap during a soak, so periodic live-heap samples reflect only the framework under test.</li>
+    <li><strong>Transport &amp; profiler hygiene:</strong> Loopback TCP delayed ACKs are disabled (<code>quickack 1</code>) for the run and restored afterwards, preventing an artificial ~41 ms loopback penalty on clients that write requests in multiple segments (such as OkHttp). Timed runs pass <code>-DnoVirtualThreadEvents=true</code> so JFR does not tax virtual-thread-heavy code; one extra concurrent run per framework enables virtual-thread events to count them (<code>raw/tables-2026-12d-threads.md</code>).</li>
+    <li><strong>Workloads:</strong> <code>single</code> (220 sessions, 1 at a time, 3 runs), <code>concurrent</code> (1,000 sessions, 50 at a time, 3 runs), <code>soak</code> (10 minutes at 50 concurrent, 3 runs), and <code>faults</code> (4 failure scenarios, 3-minute hang cap).</li>
+  </ul>
+  <p>All 54 timed matrix runs (11,740,371 sessions total, including 11,718,411 soak sessions) and all 6 thread-count runs finished with zero unexpected outcomes and 100% parsed answers.</p>
+</section>
+
+<section>
+  <p class="eyebrow"><span class="sig">§ 02</span> · Throughput</p>
+  <h2>Sustained throughput</h2>
+  <p class="note">Median sessions per minute across three 10-minute soaks at 50 concurrent sessions.</p>
+  <div class="bars">
+    <span class="lbl hl">Helios</span><div class="track"><div class="fill hl" style="width:100%"></div></div><span class="v hl">107,434</span>
+    <span class="lbl">LangChain4j</span><div class="track"><div class="fill" style="width:96.7%"></div></div><span class="v">103,924</span>
+    <span class="lbl">Google ADK</span><div class="track"><div class="fill" style="width:57.6%"></div></div><span class="v">61,921</span>
+    <span class="lbl">Spring AI</span><div class="track"><div class="fill" style="width:48.9%"></div></div><span class="v">52,582</span>
+    <span class="lbl">LangGraph4j</span><div class="track"><div class="fill" style="width:33.9%"></div></div><span class="v">36,405</span>
+    <span class="lbl">Embabel</span><div class="track"><div class="fill" style="width:33.8%"></div></div><span class="v">36,367</span>
+  </div>
+</section>
+
+<section>
+  <p class="eyebrow"><span class="sig">§ 03</span> · Steady State</p>
+  <h2>Soak: 10 minutes at 50 concurrent, median of three runs</h2>
+  <div class="scroll"><table>
+    <tr><th>Metric</th><th class="h">Helios</th><th>LangChain4j</th><th>Google ADK</th><th>Spring AI</th><th>LangGraph4j</th><th>Embabel</th></tr>
+    <tr><td>Sessions per minute</td><td class="h best">107,434</td><td>103,924</td><td>61,921</td><td>52,582</td><td>36,405</td><td>36,367</td></tr>
+    <tr><td>Short session p50 (ms)</td><td class="h best">9.74</td><td>9.79</td><td>18.1</td><td>17.3</td><td>29.7</td><td>36.3</td></tr>
+    <tr><td>Short session p99 (ms)</td><td class="h best">22.6</td><td class="best">22.6</td><td>47.0</td><td>40.2</td><td>133</td><td>70.8</td></tr>
+    <tr><td>Long session p50 (ms)</td><td class="h best">94.1</td><td>101</td><td>161</td><td>210</td><td>258</td><td>261</td></tr>
+    <tr><td>Long session p99 (ms)</td><td class="h best">142</td><td>151</td><td>244</td><td>288</td><td>398</td><td>372</td></tr>
+    <tr><td>CPU per session (ms)</td><td class="h best">2.51</td><td>2.64</td><td>5.11</td><td>6.80</td><td>10.4</td><td>7.95</td></tr>
+    <tr><td>Allocated per session (MiB)</td><td class="h best">2.08</td><td>3.22</td><td>5.32</td><td>8.03</td><td>13.9</td><td>12.0</td></tr>
+    <tr><td>GC pause per 1,000 sessions (ms)</td><td class="h best">35.2</td><td>56.2</td><td>92.1</td><td>123</td><td>148</td><td>107</td></tr>
+    <tr><td>Retained heap after full GC (MiB)</td><td class="h">15.0</td><td>15.4</td><td>65.7</td><td>80.8</td><td class="best">12.3</td><td>68.1</td></tr>
+    <tr><td>Soak live heap, first 5 → last (MiB)</td><td class="h">28.5–33.7 → 29.7</td><td class="best">23.5–26.8 → 26.9</td><td>70.6–101.3 → 78.7</td><td>65.1–136.8 → 71.9</td><td>31.4–45.8 → 44.6</td><td>71.2–79.4 → 73.1</td></tr>
+    <tr><td>Peak RSS (MiB)</td><td class="h best">1,082</td><td>1,126</td><td>1,314</td><td>1,322</td><td>1,274</td><td>1,454</td></tr>
+    <tr><td>Peak platform threads</td><td class="h">119</td><td>147</td><td class="best">52</td><td>113</td><td>167</td><td>149</td></tr>
+    <tr><td>Pinned virtual-thread events</td><td class="h">0 (max 1)</td><td class="best">0</td><td class="best">0</td><td class="best">0</td><td class="best">0</td><td class="best">0</td></tr>
+    <tr><td>Virtual threads started / session *</td><td class="h">29.4</td><td>1.05</td><td>1.05</td><td>1.05</td><td>1.05</td><td>1.05</td></tr>
+    <tr><td>Sessions completed (median)</td><td class="h best">1,074,408</td><td>1,039,322</td><td>619,303</td><td>525,915</td><td>364,149</td><td>363,742</td></tr>
+  </table></div>
+  <p class="note">CPU per session ranges across the three alternating soak rounds were tight: Helios 2.50–2.52 ms, LangChain4j 2.59–2.65 ms, Google ADK 4.88–5.22 ms, Spring AI 6.66–6.99 ms, Embabel 7.81–8.12 ms, LangGraph4j 10.3–11.3 ms. Live heap stayed flat across all 10 minutes in every framework (no leaks). * Virtual threads started per session come from the separate concurrent run with JFR virtual-thread events enabled (<code>raw/tables-2026-12d-threads.md</code>); the 1.05 in the other five columns is the harness's own worker thread.</p>
+</section>
+
+<section>
+  <p class="eyebrow"><span class="sig">§ 04</span> · Burst Concurrency</p>
+  <h2>Concurrent: 1,000 sessions at 50 wide, median of three runs</h2>
+  <div class="scroll"><table>
+    <tr><th>Metric</th><th class="h">Helios</th><th>LangChain4j</th><th>Google ADK</th><th>Spring AI</th><th>LangGraph4j</th><th>Embabel</th></tr>
+    <tr><td>Sessions per minute</td><td class="h best">99,338</td><td>91,185</td><td>58,594</td><td>45,079</td><td>32,877</td><td>34,364</td></tr>
+    <tr><td>Short session p50 (ms)</td><td class="h best">10.4</td><td>10.8</td><td>19.9</td><td>19.1</td><td>31.6</td><td>38.9</td></tr>
+    <tr><td>Short session p99 (ms)</td><td class="h best">21.4</td><td>23.2</td><td>48.5</td><td>44.6</td><td>88.0</td><td>73.6</td></tr>
+    <tr><td>Long session p50 (ms)</td><td class="h best">99.7</td><td>106</td><td>160</td><td>236</td><td>285</td><td>266</td></tr>
+    <tr><td>Long session p99 (ms)</td><td class="h best">128</td><td>151</td><td>213</td><td>323</td><td>409</td><td>348</td></tr>
+    <tr><td>CPU per session (ms)</td><td class="h best">2.92</td><td>3.11</td><td>6.03</td><td>8.12</td><td>11.5</td><td>9.56</td></tr>
+    <tr><td>Allocated per session (MiB)</td><td class="h best">2.08</td><td>3.21</td><td>5.31</td><td>8.01</td><td>13.9</td><td>12.1</td></tr>
+    <tr><td>Retained heap after full GC (MiB)</td><td class="h">13.3</td><td>12.1</td><td>47.8</td><td>58.4</td><td class="best">11.5</td><td>65.4</td></tr>
+    <tr><td>Peak RSS (MiB)</td><td class="h best">672</td><td>732</td><td>911</td><td>951</td><td>927</td><td>945</td></tr>
+    <tr><td>GC pause per 1,000 sessions (ms)</td><td class="h best">54.2</td><td>63.9</td><td>106</td><td>146</td><td>181</td><td>128</td></tr>
+    <tr><td>Peak platform threads</td><td class="h">78</td><td>77</td><td class="best">52</td><td>110</td><td>126</td><td>139</td></tr>
+  </table></div>
+</section>
+
+<section>
+  <p class="eyebrow"><span class="sig">§ 05</span> · Serial Baseline</p>
+  <h2>Single: 220 sessions one at a time, median of three runs</h2>
+  <div class="scroll"><table>
+    <tr><th>Metric</th><th class="h">Helios</th><th>LangChain4j</th><th>Google ADK</th><th>Spring AI</th><th>LangGraph4j</th><th>Embabel</th></tr>
+    <tr><td>Sessions per minute</td><td class="h">32,353</td><td class="best">32,432</td><td>22,411</td><td>20,561</td><td>12,766</td><td>14,379</td></tr>
+    <tr><td>Short session p50 (ms)</td><td class="h">0.82</td><td class="best">0.59</td><td>0.94</td><td>1.00</td><td>0.96</td><td>1.85</td></tr>
+    <tr><td>Short session p99 (ms)</td><td class="h best">1.56</td><td>2.53</td><td>1.93</td><td>2.39</td><td>2.53</td><td>5.12</td></tr>
+    <tr><td>Long session p50 (ms)</td><td class="h">12.1</td><td class="best">10.8</td><td>17.6</td><td>21.3</td><td>38.9</td><td>24.2</td></tr>
+    <tr><td>Long session p99 (ms)</td><td class="h best">16.1</td><td>24.9</td><td>23.3</td><td>33.8</td><td>48.9</td><td>35.3</td></tr>
+    <tr><td>CPU per session (ms)</td><td class="h best">2.77</td><td class="best">2.77</td><td>3.18</td><td>4.18</td><td>5.73</td><td>5.50</td></tr>
+    <tr><td>Allocated per session (MiB)</td><td class="h best">1.21</td><td>1.88</td><td>2.97</td><td>4.27</td><td>6.80</td><td>6.64</td></tr>
+    <tr><td>Retained heap after full GC (MiB)</td><td class="h">9.36</td><td>9.63</td><td>37.5</td><td>35.1</td><td class="best">9.34</td><td>58.6</td></tr>
+    <tr><td>Peak RSS (MiB)</td><td class="h">498</td><td class="best">439</td><td>929</td><td>1,103</td><td>508</td><td>772</td></tr>
+    <tr><td>GC pause per 1,000 sessions (ms)</td><td class="h best">17.7</td><td>23.7</td><td>54.8</td><td>63.5</td><td>47.2</td><td>105</td></tr>
+    <tr><td>Peak platform threads</td><td class="h">46</td><td>49</td><td class="best">29</td><td>109</td><td>47</td><td>64</td></tr>
+  </table></div>
+  <p class="note">With no concurrency, LangChain4j has a 0.23 ms lower median on short sessions and 1.3 ms lower median on long sessions; Helios matches it on CPU per session (2.77 ms), cuts allocation by 36%, and delivers lower p99 latency on both short and long sessions.</p>
+</section>
+
+<section>
+  <p class="eyebrow"><span class="sig">§ 06</span> · Resilience</p>
+  <h2>Fault behaviour</h2>
+  <p>One session per scenario, run against the same scripted server (<code>raw/runs-2026-12d/*-smoke-faults-1.sessions.jsonl</code>). A hang means no terminal result within the 3-minute cap.</p>
+  <div class="scroll"><table class="text">
+    <tr><th>Fault</th><th class="h">Helios</th><th>LangChain4j</th><th>Google ADK</th><th>Spring AI</th><th>LangGraph4j</th><th>Embabel</th></tr>
+    <tr><td>Stream stalls mid-response (2 s limit)</td><td class="h best">Error after 2.01 s</td><td class="bad">Hang (180 s)</td><td class="best">Error after 2.01 s</td><td class="best">Error after 2.01 s</td><td class="bad">Hang (180 s)</td><td class="bad">Hang (180 s)</td></tr>
+    <tr><td>HTTP 529 overloaded, then success</td><td class="h best">Success (1.19 s)</td><td class="bad">Fails (4.9 ms), no retry when streaming</td><td class="best">Success (433 ms)</td><td class="best">Success (425 ms)</td><td class="bad">Fails (11.0 ms), no retry when streaming</td><td class="best">Success (428 ms)</td></tr>
+    <tr><td>Cancel mid-stream</td><td class="h best">Cancelled in 4.5 ms</td><td class="best">Cancelled in 2.8 ms</td><td class="warn">Cancelled in 106 ms</td><td class="warn">Cancelled in 2.00 s</td><td class="best">Cancelled in 2.9 ms</td><td class="bad">Hang (180 s)</td></tr>
+    <tr><td>Tool never returns (5 s cap)</td><td class="h best">Success after 5.01 s timeout</td><td class="bad">Hang (180 s)</td><td class="bad">Hang (180 s)</td><td class="bad">Hang (180 s)</td><td class="bad">Hang (180 s)</td><td class="bad">Hang (180 s)</td></tr>
+  </table></div>
+  <p class="note">Helios's stall timeout is a true per-chunk stream idle clock (<code>SseReader</code>). Google ADK and Spring AI both delegate to Anthropic's Java SDK (<code>AnthropicOkHttpClient</code>), where <code>timeout(Duration)</code> sets a whole-request deadline rather than an idle clock — so a slow-but-active stream longer than the timeout would also be aborted. LangGraph4j's cancel stops the graph iterator; whether the underlying HTTP stream closes immediately was not measured.</p>
+</section>
+
+<section>
+  <p class="eyebrow"><span class="sig">§ 07</span> · Dependencies</p>
+  <h2>Footprint</h2>
+  <div class="scroll"><table>
+    <tr><th>Runtime classpath (excl. harness jar)</th><th class="h">Helios</th><th>LangChain4j</th><th>Google ADK</th><th>Spring AI</th><th>LangGraph4j</th><th>Embabel</th></tr>
+    <tr><td>Jars</td><td class="h best">9</td><td>14</td><td>207</td><td>57</td><td>21</td><td>128</td></tr>
+    <tr><td>Total size (MiB)</td><td class="h best">3.7</td><td>5.3</td><td>194.2</td><td>68.3</td><td>6.1</td><td>69.1</td></tr>
+    <tr><td>Minimum JDK</td><td class="h">25</td><td>17</td><td>17</td><td>17</td><td>17</td><td>21</td></tr>
+  </table></div>
+  <p class="note">Measured from each module's resolved Maven runtime classpath (<code>target/classpath.txt</code>), excluding the shared <code>common-1.jar</code> benchmark harness.</p>
+</section>
+
+<section>
+  <p class="eyebrow"><span class="sig">§ 08</span> · Capabilities</p>
+  <h2>Features, from each framework's own sources</h2>
+  <div class="scroll"><table class="text">
+    <tr><th>Capability</th><th class="h">Helios</th><th>LangChain4j</th><th>Google ADK</th><th>Spring AI</th><th>LangGraph4j</th><th>Embabel</th></tr>
+    <tr><td>Stream idle timeout</td><td class="h">Yes</td><td>No</td><td>No, whole request only (SDK)</td><td>No, whole request only (SDK)</td><td>No</td><td>No</td></tr>
+    <tr><td>Tool timeout</td><td class="h">Yes</td><td>No</td><td>No (workflow nodes only)</td><td>No</td><td>No</td><td>Per operation, then retried</td></tr>
+    <tr><td>Hooks around a tool call</td><td class="h">Yes, can veto</td><td>Yes, observe only</td><td>Yes, can short-circuit</td><td>Partial, per round</td><td>Partial, whole tool step</td><td>Yes</td></tr>
+    <tr><td>Permission rules or approvals</td><td class="h">Rules and approvals</td><td>No</td><td>Tool confirmation, no rules</td><td>No</td><td>Approval via interrupts, no rules</td><td>Per-tool confirmation, no rules</td></tr>
+    <tr><td>Cost budget limit</td><td class="h">Yes</td><td>No</td><td>No (call count limit only)</td><td>No</td><td>No</td><td>Yes, between actions</td></tr>
+    <tr><td>Max turns</td><td class="h">Yes</td><td>Yes</td><td>Yes (<code>maxLlmCalls</code>)</td><td>Yes</td><td>Recursion limit, default 25</td><td>Fixed at 20; documented setting is not read</td></tr>
+    <tr><td>Wall-clock limit</td><td class="h">Yes</td><td>No</td><td>No</td><td>No</td><td>No</td><td>Per model call only</td></tr>
+    <tr><td>Context compaction</td><td class="h">Summarising</td><td>Sliding window</td><td>Summarising or sliding window</td><td>Sliding window</td><td>Sliding window</td><td>No</td></tr>
+    <tr><td>Persistence and resume</td><td class="h">Yes, file and Postgres</td><td>Message store only</td><td>Yes (in-memory, Vertex AI, SPI)</td><td>Message store only</td><td>Yes, many checkpoint stores</td><td>Snapshots, off by default</td></tr>
+    <tr><td>Subagents</td><td class="h">Yes</td><td>Separate module, not evaluated</td><td>Yes</td><td>No</td><td>Subgraphs</td><td>Yes</td></tr>
+    <tr><td>Sandboxed code execution</td><td class="h">Yes</td><td>No</td><td>Yes (Docker / Vertex AI)</td><td>No</td><td>No</td><td>Skill scripts in Docker or Podman</td></tr>
+    <tr><td>OpenTelemetry</td><td class="h">Yes</td><td>No, listeners only</td><td>Yes</td><td>Via Micrometer bridge</td><td>Separate artifact</td><td>Separate starter</td></tr>
+    <tr><td>Secret redaction in tool results</td><td class="h">Yes</td><td>No</td><td>No</td><td>No</td><td>No</td><td>No</td></tr>
+    <tr><td>Typed output while streaming</td><td class="h">Yes, schema-validated</td><td>No, blocking path only</td><td>Schema JSON only; caller parses</td><td>Yes</td><td>No</td><td>No, blocking path only</td></tr>
+    <tr><td>Virtual threads</td><td class="h">Throughout</td><td>Partial</td><td>No (RxJava3 / OkHttp pools)</td><td>Opt-in</td><td>No</td><td>Opt-in</td></tr>
+  </table></div>
+  <p class="note">Verified from each framework's sources or compiled bytecode at the exact versions tested. Modules outside the ones on the benchmark classpath were not evaluated.</p>
+</section>
+
+<section>
+  <p class="eyebrow"><span class="sig">§ 09</span> · Trade-offs</p>
+  <h2>Where Helios still trades off</h2>
+  <ul>
+    <li><strong>Minimum JDK 25</strong> narrows who can adopt Helios compared with JDK 17 (LangChain4j, Google ADK, Spring AI, LangGraph4j) or JDK 21 (Embabel).</li>
+    <li><strong>Single-threaded median latency:</strong> when running one session at a time, LangChain4j's short-session p50 is 0.59 ms vs Helios's 0.82 ms (long p50: 10.8 ms vs 12.1 ms), reflecting Helios's session lifecycle, virtual-thread dispatch, and schema validation. Helios still has lower p99 latency and 36% less allocation.</li>
+    <li><strong>Virtual threads per session:</strong> Helios starts 29.4 virtual threads per session (down from 270 in 3.1.0), compared with ~1 (the harness worker) in the other five frameworks. It is cheap at runtime when JFR virtual-thread events are off, and produced only 1 single pinning event across 3,211,074 Helios soak sessions (median 0), but it shows up if you enable continuous JFR virtual-thread tracing.</li>
+    <li><strong>Platform threads vs Google ADK:</strong> Google ADK holds a remarkably flat 52 peak platform threads under 50-way concurrency (RxJava3 + OkHttp), whereas Helios peaks at 119 during a 10-minute soak (mostly Java's <code>HttpClient</code> selector/pool and ForkJoin carrier threads) before draining back to 14 on close.</li>
+    <li><strong>Retained heap vs LangGraph4j:</strong> LangGraph4j retains 12.3 MiB after full GC compared with Helios's 15.0 MiB and LangChain4j's 15.4 MiB — a 2.7 MiB difference, well below Google ADK (65.7 MiB), Embabel (68.1 MiB), and Spring AI (80.8 MiB).</li>
+  </ul>
+</section>
+
+<section>
+  <p class="eyebrow"><span class="sig">§ 10</span> · Fairness</p>
+  <h2>Fairness notes</h2>
+  <ul>
+    <li><strong>Helios does more work per session than LangChain4j, LangGraph4j, and Google ADK.</strong> Helios sends prompt-cache markers (<code>CachePolicy.shortLived()</code>), sends a JSON Schema and validates the final answer against it, maintains a stream idle clock, enforces wall-clock and turn limits, and tracks spend. LangChain4j, LangGraph4j, and Google ADK parse the final JSON text with plain Jackson and do none of the prompt-cache or schema work in the timed runs.</li>
+    <li><strong>Embabel runs without streaming.</strong> Its streaming path cannot return a typed object, so it uses blocking JSON responses and skips SSE parsing. It also required a 12-line <code>ToolLoopFactory</code> bean to honour its own documented <code>max-iterations</code> setting, which Embabel 1.5.4 binds but ignores (capping runs at 20 turns without it).</li>
+    <li><strong>Spring AI and Embabel append format instructions to the user prompt</strong> via their output converters, whereas Helios passes a structured JSON Schema.</li>
+    <li><strong>LangGraph4j's recursion limit was raised</strong> from its default 25 to 83 (<code>40 × 2 + 3</code>) so the 25-turn long session could complete.</li>
+    <li><strong>Server and client share the same 8 online CPUs.</strong> Under 50-way concurrency the runs are CPU-bound across both the scripted server and the framework under test. Compare frameworks against each other on the same workload rather than treating raw milliseconds as isolated client-only latencies.</li>
+    <li><strong>Shared-host noise vs CPU/session stability.</strong> The 8-core machine is a containerized Linux environment on a Ryzen 9 7950X3D host; wall-clock throughput varies slightly across rounds (e.g. Helios soak 102.0k–111.7k sessions/min), while CPU per session stays within ±0.4% (2.50–2.52 ms) and allocation per session is invariant to three significant digits (2.08–2.08 MiB).</li>
+    <li><strong>Synthetic zero-latency server.</strong> Real LLM API calls take seconds, so framework CPU overhead matters most at high agent concurrency, high fan-out tool loops, or tight memory/container budgets — whereas fault handling (stream stalls, 529 retries, cancellation, hung tools) affects every production deployment regardless of scale.</li>
+  </ul>
+  <p class="note">Full source, agents, harness, raw summary JSONs, environment capture, and <code>median (min–max)</code> tables live in this repository: <code>raw/tables-2026-12d.md</code>, <code>raw/tables-2026-12d-threads.md</code>, and <code>raw/runs-2026-12d/</code>.</p>
+</section>
+
+<footer>
+  <span>Standard Applied Intelligence Labs · Helios 3.2.2</span>
+  <span><a href="https://standardapplied.com/">standardapplied.com</a> · <a href="https://github.com/standardapplied/helios">github.com/standardapplied/helios</a></span>
+</footer>
+</div>
+<script>
+  (function () {
+    var btn = document.getElementById('theme-toggle');
+    if (!btn) return;
+    function sync() {
+      var cur = document.documentElement.getAttribute('data-theme') || 'paper';
+      btn.textContent = cur === 'ink' ? 'Ink → Paper' : 'Paper → Ink';
+    }
+    sync();
+    btn.addEventListener('click', function () {
+      var cur = document.documentElement.getAttribute('data-theme') || 'paper';
+      var next = cur === 'ink' ? 'paper' : 'ink';
+      document.documentElement.setAttribute('data-theme', next);
+      try { localStorage.setItem('theme', next); } catch (e) {}
+      sync();
+    });
+  })();
+</script>
+</body>
+</html>
