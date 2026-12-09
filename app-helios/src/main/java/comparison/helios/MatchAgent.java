@@ -124,7 +124,8 @@ public final class MatchAgent implements Agent {
           answer == null ? 0 : answer.shortlist().size(),
           counts.modelCalls.get(),
           counts.toolResults.get(),
-          detail);
+          detail,
+          answer == null ? List.of() : answer.shortlist());
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       throw new IllegalStateException(e);

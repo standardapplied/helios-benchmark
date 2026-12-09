@@ -168,7 +168,8 @@ public final class MatchAgent implements Agent {
           answer == null ? 0 : answer.shortlist().size(),
           modelCalls,
           toolResults,
-          detail);
+          detail,
+          answer == null ? List.of() : answer.shortlist());
     }
   }
 

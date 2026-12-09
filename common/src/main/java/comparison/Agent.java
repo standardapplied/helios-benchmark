@@ -1,5 +1,7 @@
 package comparison;
 
+import java.util.List;
+
 /**
  * The matchmaking agent, implemented once per framework. One instance holds what an application
  * shares across sessions (the model client); each {@link #run} drives one conversation to its end.
@@ -45,5 +47,20 @@ public interface Agent extends AutoCloseable {
    * @param detail the error or cancellation text of a non-success terminal
    */
   record Outcome(
-      String terminal, boolean parsed, int shortlist, int modelCalls, int toolResults, String detail) {}
+      String terminal,
+      boolean parsed,
+      int shortlist,
+      int modelCalls,
+      int toolResults,
+      String detail,
+      List<String> shortlistIds) {
+    public Outcome {
+      shortlistIds = shortlistIds == null ? List.of() : List.copyOf(shortlistIds);
+    }
+
+    public Outcome(
+        String terminal, boolean parsed, int shortlist, int modelCalls, int toolResults, String detail) {
+      this(terminal, parsed, shortlist, modelCalls, toolResults, detail, List.of());
+    }
+  }
 }

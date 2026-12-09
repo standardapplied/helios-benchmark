@@ -136,7 +136,14 @@ public final class MatchAgent implements Agent {
   private static Outcome answered(ChatResponse response, AtomicInteger modelCalls, AtomicInteger toolResults) {
     try {
       var answer = JSON.readValue(response.aiMessage().text(), Recommendation.class);
-      return new Outcome("Success", true, answer.shortlist().size(), modelCalls.get(), toolResults.get(), null);
+      return new Outcome(
+          "Success",
+          true,
+          answer.shortlist().size(),
+          modelCalls.get(),
+          toolResults.get(),
+          null,
+          answer.shortlist());
     } catch (JsonProcessingException | RuntimeException e) {
       return failed(e, modelCalls, toolResults);
     }

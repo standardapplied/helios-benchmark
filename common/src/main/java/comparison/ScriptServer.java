@@ -29,7 +29,7 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class ScriptServer {
 
   private static final String SUMMARY_REQUEST = "You are a summariser";
-  private static final Duration HOLD = Duration.ofSeconds(150);
+  private static final Duration HOLD = Duration.ofSeconds(200);
   private static final int CHUNK = 48;
 
   private final Set<String> overloadedOnce = ConcurrentHashMap.newKeySet();
@@ -90,6 +90,15 @@ public final class ScriptServer {
       HttpExchange exchange, boolean streaming, Scripts.Turn turn, int inputTokens, boolean hold)
       throws IOException {
     if (!streaming) {
+      if (hold) {
+        exchange.getResponseHeaders().set("Content-Type", "application/json");
+        exchange.sendResponseHeaders(200, 0);
+        var out = exchange.getResponseBody();
+        out.write("{\"id\":\"msg_scripted\",\"type\":\"message\"".getBytes(StandardCharsets.UTF_8));
+        out.flush();
+        holdOpen(out);
+        return;
+      }
       reply(exchange, 200, "application/json", message(turn, inputTokens));
       return;
     }

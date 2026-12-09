@@ -69,10 +69,21 @@ def threads(ds):
 
 
 def soak_heap(ds):
-    s = [x / 2**20 for x in ds[0]["soakHeapSamples"]]
-    if len(s) < 6:
+    runs = [[x / 2**20 for x in d.get("soakHeapSamples", [])] for d in ds]
+    runs = [s for s in runs if len(s) >= 6]
+    if not runs:
         return "—"
-    return f"{min(s[:5]):.1f}–{max(s[:5]):.1f} → {s[-1]:.1f} (max {max(s):.1f}, n={len(s)})"
+    first_mins = [min(s[:5]) for s in runs]
+    first_maxs = [max(s[:5]) for s in runs]
+    lasts = [s[-1] for s in runs]
+    peaks = [max(s) for s in runs]
+    n = min(len(s) for s in runs)
+    if len(runs) == 1:
+        return f"{first_mins[0]:.1f}–{first_maxs[0]:.1f} → {lasts[0]:.1f} (max {peaks[0]:.1f}, n={n})"
+    return (
+        f"{min(first_mins):.1f}–{max(first_maxs):.1f} → "
+        f"{statistics.median(lasts):.1f} ({min(lasts):.1f}–{max(lasts):.1f}, max {max(peaks):.1f}, {len(runs)}×{n})"
+    )
 
 
 def main():

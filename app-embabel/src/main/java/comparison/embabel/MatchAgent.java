@@ -21,11 +21,13 @@ import comparison.Harness;
 import comparison.Profiles;
 import comparison.Scripts;
 import java.net.URI;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.builder.SpringApplicationBuilder;
@@ -81,6 +83,7 @@ public final class MatchAgent implements Agent {
     if (setup == Setup.FAULTS) {
       args.add("--embabel.agent.platform.toolloop.type=parallel");
       args.add("--embabel.agent.platform.toolloop.parallel.per-tool-timeout=5s");
+      args.add("--benchmark.llm-timeout=2s");
     }
     this.context =
         new SpringApplicationBuilder(Application.class)
@@ -119,7 +122,7 @@ public final class MatchAgent implements Agent {
       case COMPLETED -> {
         var answer = process.resultOfType(Recommendation.class);
         var size = answer.shortlist().size();
-        yield new Outcome("Success", true, size, modelCalls, toolResults, null);
+        yield new Outcome("Success", true, size, modelCalls, toolResults, null, answer.shortlist());
       }
       case KILLED -> new Outcome("Cancelled", false, 0, modelCalls, toolResults, detail);
       default -> {
@@ -182,12 +185,22 @@ public final class MatchAgent implements Agent {
       description = "Finds the best matches for a viewer in the Light Grid profile pool")
   static class Matchmaker {
 
+    private final Duration llmTimeout;
+
+    Matchmaker(@Value("${benchmark.llm-timeout:#{null}}") Duration llmTimeout) {
+      this.llmTimeout = llmTimeout;
+    }
+
     @AchievesGoal(description = "The best matches for the viewer were recommended")
     @Action
     Recommendation recommend(MatchRequest request, OperationContext context) {
+      var llm = LlmOptions.withModel(MODEL).withMaxTokens(4096);
+      if (llmTimeout != null) {
+        llm = llm.withTimeout(llmTimeout);
+      }
       return context
           .ai()
-          .withLlm(LlmOptions.withModel(MODEL).withMaxTokens(4096))
+          .withLlm(llm)
           .withSystemPrompt(SYSTEM)
           .withToolObject(new ProfileTools())
           .createObject(request.prompt(), Recommendation.class);

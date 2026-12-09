@@ -35,15 +35,18 @@ one() {
   timeout 45m "$here/run-one.sh" "$1" "$2" "$3" "$4" >> "$out/progress.log" 2>&1 || echo "$1-$2-$3 FAILED $?" >> "$out/progress.log"
 }
 export JAVA_EXTRA="-DnoVirtualThreadEvents=true"
+shuffled() {
+  printf '%s\n' $frameworks | shuf
+}
 for run in 1 2 3; do
   for w in single concurrent; do
-    for f in $frameworks; do one "$f" "$w" "$run" "$out"; done
+    for f in $(shuffled); do one "$f" "$w" "$run" "$out"; done
   done
 done
 for run in 1 2 3; do
-  for f in $frameworks; do one "$f" soak "$run" "$out"; done
+  for f in $(shuffled); do one "$f" soak "$run" "$out"; done
 done
 for f in $frameworks; do one "$f" smoke-faults 1 "$out"; done
 export JAVA_EXTRA=""
-for f in $frameworks; do one "$f" concurrent 1 "$threads"; done
+for f in $(shuffled); do one "$f" concurrent 1 "$threads"; done
 echo "$(date -u +%FT%TZ) MATRIX DONE" >> "$out/progress.log"

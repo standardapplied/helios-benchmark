@@ -38,6 +38,8 @@ public final class Harness {
   public static final Duration SESSION_BOUND = Duration.ofMinutes(3);
 
   private static final Duration SOAK = Duration.ofSeconds(Long.getLong("soakSeconds", 600));
+  private static final int SINGLE_SESSIONS = Integer.getInteger("singleSessions", 2500);
+  private static final boolean SAMPLE_SOAK_HEAP_GC = Boolean.getBoolean("sampleSoakHeapGc");
   private static final Duration WARM_UP = Duration.ofSeconds(Long.getLong("warmUpSeconds", 10));
   private static final int WARM_UP_MIN_SESSIONS = Integer.getInteger("warmUpMinSessions", 200);
   private static final AtomicLong LOGGED_SECRETS = new AtomicLong();
@@ -80,7 +82,7 @@ public final class Harness {
     try (stats) {
       switch (workload) {
         case "single" ->
-            drive(agent, 220, 1, i -> job(i % 11 == 10 ? Scripts.LONG : Scripts.SHORT, nonce, i), stats);
+            drive(agent, SINGLE_SESSIONS, 1, i -> job(mixed(i), nonce, i), stats);
         case "concurrent" -> drive(agent, 1000, 50, i -> job(mixed(i), nonce, i), stats);
         case "soak" -> soak(agent, nonce, soakHeap, stats);
         case "faults" -> faults(agent, nonce, stats);
@@ -95,6 +97,7 @@ public final class Harness {
     var leaks = probe.settle(before);
     agent.close();
     var jfr = probe.jfr();
+    var postGcHeap = jfr.remove("postGcHeapByMinute");
 
     var result = new LinkedHashMap<String, Object>();
     result.put("version", factory.version());
@@ -115,11 +118,17 @@ public final class Harness {
     result.put("peakRssBytes", Probe.peakRss());
     result.putAll(jfr);
     result.put("leaks", leaks);
-    result.put("soakHeapSamples", List.copyOf(soakHeap));
+    result.put(
+        "soakHeapSamples",
+        "soak".equals(workload)
+            ? (SAMPLE_SOAK_HEAP_GC ? List.copyOf(soakHeap) : postGcHeap)
+            : List.of());
     result.put("secretInLogs", LOGGED_SECRETS.get());
     result.put("warningsLogged", WARNINGS.get());
     result.put("warningSamples", List.copyOf(WARNING_SAMPLES));
     result.put("modelCalls", stats.modelCalls());
+    result.put("toolResults", stats.toolResults());
+    result.put("retriedModelCalls", stats.retriedModelCalls());
     Files.writeString(out.resolve(tag + ".json"), Json.object(result) + "\n");
     System.out.println(tag + " " + result.get("terminals") + " unexpected=" + result.get("unexpected"));
     System.exit(0);
@@ -226,20 +235,23 @@ public final class Harness {
     var deadline = Instant.now().plus(SOAK);
     var next = new AtomicInteger();
     var done = new CountDownLatch(1);
-    var sampler =
-        Thread.ofPlatform()
-            .daemon()
-            .name("soak-heap")
-            .start(
-                () -> {
-                  try {
-                    while (!done.await(60, TimeUnit.SECONDS)) {
-                      heap.add(Probe.retainedHeap());
+    Thread sampler = null;
+    if (SAMPLE_SOAK_HEAP_GC) {
+      sampler =
+          Thread.ofPlatform()
+              .daemon()
+              .name("soak-heap")
+              .start(
+                  () -> {
+                    try {
+                      while (!done.await(60, TimeUnit.SECONDS)) {
+                        heap.add(Probe.retainedHeap());
+                      }
+                    } catch (InterruptedException e) {
+                      Thread.currentThread().interrupt();
                     }
-                  } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                  }
-                });
+                  });
+    }
     pool(
         agent,
         50,
@@ -252,7 +264,9 @@ public final class Harness {
         },
         stats);
     done.countDown();
-    sampler.join();
+    if (sampler != null) {
+      sampler.join();
+    }
   }
 
   private static void faults(Agent agent, String nonce, RunStats stats) throws InterruptedException {

@@ -367,23 +367,23 @@ footer a:hover { color: var(--sail-accent); border-color: var(--sail-accent); }
     <p class="eyebrow"><span class="sig">§</span> · Java Agent Framework Benchmark · December 2026</p>
     <h1>Helios against five Java agent frameworks</h1>
     <p class="meta">8 December 2026 · Helios 3.2.2 · LangChain4j 1.24.1 · Google ADK 1.16.0 · Spring AI 2.1.0 (Boot 4.2.0) · LangGraph4j 1.9.11 (LC4j 1.24.0) · Embabel 1.5.4 (Spring AI 2.0.1, Boot 4.1.1) · Temurin JDK 25.0.5.1 · <code>-Xmx1g</code> · 8 online CPUs (AMD Ryzen 9 7950X3D)</p>
-    <p class="lead">Helios 3.2.2 finishes first on sustained throughput, CPU per session, allocation, GC pause time, peak RSS, concurrent latency, classpath footprint, and fault handling. In the 10-minute soak at 50 concurrent sessions, Helios edges out LangChain4j by 3.4% on throughput and 5% on CPU per session while allocating 35% less memory and spending 37% less time in GC pauses — and does so while sending prompt-cache markers, enforcing stream idle and tool timeouts, and validating the final answer against a JSON Schema. Against the other four frameworks, Helios delivers 1.7× the sustained throughput of Google ADK, 2.0× Spring AI, and 3.0× LangGraph4j and Embabel.</p>
-    <p>Helios is the only framework of the six that completed all four fault cases without hanging or dropping a retryable 529. Where LangChain4j still leads is single-threaded median latency (0.59 ms vs 0.82 ms on short sessions, though Helios has tighter p99) and zero virtual-thread creation inside the framework (Helios starts 29.4 virtual threads per session, down from 270 in 3.1.0). Google ADK uses the fewest platform threads (52 peak).</p>
+    <p class="lead">Helios 3.2.2 records the highest measured median sustained throughput alongside clear, non-overlapping leads in CPU per session, heap allocation, GC pause time, peak RSS, concurrent latency, classpath footprint, and built-in fault handling. In the 10-minute soak at 50 concurrent sessions, Helios edges out LangChain4j by 3.4% on median throughput (102.0k–111.7k vs 88.8k–104.7k sessions/min across 3 runs) and 5% on CPU per session while allocating 35% less memory and spending 37% less time in GC pauses — and does so while sending prompt-cache markers, enforcing stream idle and tool timeouts, and validating the final answer against a JSON Schema. Against the other four frameworks on this workload, Helios delivers 1.7× the sustained throughput of Google ADK, 2.0× Spring AI, and 3.0× LangGraph4j and Embabel.</p>
+    <p>Helios is the only framework of the six that completed all four built-in fault scenarios without hanging or dropping a retryable 529. Where LangChain4j leads is uncontended single-threaded latency and CPU (0.57 ms vs 0.80 ms short p50 and 2.96 ms vs 3.71 ms CPU/session across 2,500 serial sessions, while Helios allocates 43% less memory and spends 48% less time in GC) and zero virtual-thread creation inside the framework (Helios starts 29.4 virtual threads per session, down from 270 in 3.1.0). Google ADK uses the fewest platform threads (52 peak).</p>
   </section>
 </header>
 
 <section>
   <p class="eyebrow"><span class="sig">§ 01</span> · Methodology</p>
   <h2>What was measured and how</h2>
-  <p>Each framework implements the same matchmaking agent (<code>BRIEF.md</code>) against a scripted Anthropic Messages API server on localhost: two tools (<code>search_profiles</code>, <code>get_profile</code>), the framework's own tool-calling loop, and a typed <code>Recommendation</code> record at the end. A short session runs 3 model calls and 2 tool calls; a long session runs 25 model calls and 40 tool calls. Every timed workload runs an 80% short / 20% long mix. The scripted server replies immediately with deterministic SSE or JSON payloads, so every figure measures framework overhead rather than model inference time.</p>
+  <p>Each framework implements the same matchmaking agent (<code>BRIEF.md</code>) against a scripted Anthropic Messages API server on localhost: two tools (<code>search_profiles</code>, <code>get_profile</code>), the framework's own tool-calling loop, and a typed <code>Recommendation</code> record at the end. A short session runs 3 model calls and 2 tool calls; a long session runs 25 model calls and 40 tool calls. Every timed workload runs an 80% short / 20% long mix. The scripted server replies immediately with deterministic SSE or JSON payloads, so every figure measures framework and provider-client overhead rather than model inference time.</p>
   <ul>
     <li><strong>Environment:</strong> Ubuntu 24.04.5 LTS (Linux 6.8.0-149-generic x86_64), 8 online CPUs on an AMD Ryzen 9 7950X3D (cgroup <code>cpu.max: max 100000</code>, 22 GiB RAM), Eclipse Temurin OpenJDK 25.0.5.1, <code>-Xmx1g</code>. Exact output is recorded in <code>raw/runs-2026-12d/environment.txt</code>.</li>
-    <li><strong>Warm-up &amp; alternating rounds:</strong> Every <code>single</code>, <code>concurrent</code>, and <code>soak</code> run warms up for at least 10 seconds and at least 200 mixed short+long sessions before measurement starts. All six frameworks alternate across 3 rounds per workload; every table reports the median across 3 runs (full <code>median (min–max)</code> ranges are in <code>raw/tables-2026-12d.md</code>).</li>
-    <li><strong>Constant-memory measurement:</strong> <code>RunStats</code> aggregates latencies into a fixed-size log-linear histogram (~45 KiB per script) and retains zero per-session objects in heap during a soak, so periodic live-heap samples reflect only the framework under test.</li>
+    <li><strong>Warm-up &amp; rounds:</strong> Every <code>single</code>, <code>concurrent</code>, and <code>soak</code> run warms up for at least 10 seconds and at least 200 mixed short+long sessions before measurement starts. All six frameworks run across 3 rounds per workload; every table reports the median across 3 runs (full <code>median (min–max)</code> ranges are in <code>raw/tables-2026-12d.md</code>).</li>
+    <li><strong>Constant-memory measurement &amp; work verification:</strong> <code>RunStats</code> aggregates latencies into a fixed-size log-linear histogram (~45 KiB per script) with zero per-session heap retention during a soak, and enforces work equivalence on every normal session (exact tool count, at least the expected model calls, and exact expected shortlist IDs).</li>
     <li><strong>Transport &amp; profiler hygiene:</strong> Loopback TCP delayed ACKs are disabled (<code>quickack 1</code>) for the run and restored afterwards, preventing an artificial ~41 ms loopback penalty on clients that write requests in multiple segments (such as OkHttp). Timed runs pass <code>-DnoVirtualThreadEvents=true</code> so JFR does not tax virtual-thread-heavy code; one extra concurrent run per framework enables virtual-thread events to count them (<code>raw/tables-2026-12d-threads.md</code>).</li>
-    <li><strong>Workloads:</strong> <code>single</code> (220 sessions, 1 at a time, 3 runs), <code>concurrent</code> (1,000 sessions, 50 at a time, 3 runs), <code>soak</code> (10 minutes at 50 concurrent, 3 runs), and <code>faults</code> (4 failure scenarios, 3-minute hang cap).</li>
+    <li><strong>Workloads:</strong> <code>single</code> (2,500 sessions, 1 at a time, 80/20 mix, 3 randomized runs), <code>concurrent</code> (1,000 sessions, 50 at a time, 3 runs), <code>soak</code> (10 minutes at 50 concurrent, 3 runs), and <code>faults</code> (4 failure scenarios, 3-minute hang cap, testing built-in framework safeguards).</li>
   </ul>
-  <p>All 54 timed matrix runs (11,740,371 sessions total, including 11,718,411 soak sessions) and all 6 thread-count runs finished with zero unexpected outcomes and 100% parsed answers.</p>
+  <p>All 54 timed matrix runs (11,781,411 sessions total, including 11,718,411 soak sessions) and all 6 thread-count runs finished with zero unexpected outcomes and 100% parsed, validated recommendations.</p>
 </section>
 
 <section>
@@ -414,14 +414,14 @@ footer a:hover { color: var(--sail-accent); border-color: var(--sail-accent); }
     <tr><td>Allocated per session (MiB)</td><td class="h best">2.08</td><td>3.22</td><td>5.32</td><td>8.03</td><td>13.9</td><td>12.0</td></tr>
     <tr><td>GC pause per 1,000 sessions (ms)</td><td class="h best">35.2</td><td>56.2</td><td>92.1</td><td>123</td><td>148</td><td>107</td></tr>
     <tr><td>Retained heap after full GC (MiB)</td><td class="h">15.0</td><td>15.4</td><td>65.7</td><td>80.8</td><td class="best">12.3</td><td>68.1</td></tr>
-    <tr><td>Soak live heap, first 5 → last (MiB)</td><td class="h">28.5–33.7 → 29.7</td><td class="best">23.5–26.8 → 26.9</td><td>70.6–101.3 → 78.7</td><td>65.1–136.8 → 71.9</td><td>31.4–45.8 → 44.6</td><td>71.2–79.4 → 73.1</td></tr>
+    <tr><td>Soak live heap, first 5 → last across 3 runs (MiB)</td><td class="h">26.3–34.0 → 30.2</td><td class="best">23.3–27.3 → 27.0</td><td>55.3–101.3 → 73.2</td><td>54.9–136.8 → 68.2</td><td>31.4–50.9 → 41.6</td><td>70.9–79.4 → 73.1</td></tr>
     <tr><td>Peak RSS (MiB)</td><td class="h best">1,082</td><td>1,126</td><td>1,314</td><td>1,322</td><td>1,274</td><td>1,454</td></tr>
     <tr><td>Peak platform threads</td><td class="h">119</td><td>147</td><td class="best">52</td><td>113</td><td>167</td><td>149</td></tr>
     <tr><td>Pinned virtual-thread events</td><td class="h">0 (max 1)</td><td class="best">0</td><td class="best">0</td><td class="best">0</td><td class="best">0</td><td class="best">0</td></tr>
     <tr><td>Virtual threads started / session *</td><td class="h">29.4</td><td>1.05</td><td>1.05</td><td>1.05</td><td>1.05</td><td>1.05</td></tr>
     <tr><td>Sessions completed (median)</td><td class="h best">1,074,408</td><td>1,039,322</td><td>619,303</td><td>525,915</td><td>364,149</td><td>363,742</td></tr>
   </table></div>
-  <p class="note">CPU per session ranges across the three alternating soak rounds were tight: Helios 2.50–2.52 ms, LangChain4j 2.59–2.65 ms, Google ADK 4.88–5.22 ms, Spring AI 6.66–6.99 ms, Embabel 7.81–8.12 ms, LangGraph4j 10.3–11.3 ms. Live heap stayed flat across all 10 minutes in every framework (no leaks). * Virtual threads started per session come from the separate concurrent run with JFR virtual-thread events enabled (<code>raw/tables-2026-12d-threads.md</code>); the 1.05 in the other five columns is the harness's own worker thread.</p>
+  <p class="note">CPU per session ranges across the three alternating soak rounds were tight and non-overlapping between Helios and LangChain4j: Helios 2.50–2.52 ms, LangChain4j 2.59–2.65 ms, Google ADK 4.88–5.22 ms, Spring AI 6.66–6.99 ms, Embabel 7.81–8.12 ms, LangGraph4j 10.3–11.3 ms. No sustained live-heap growth was observed across the 10-minute soaks in any framework. * Virtual threads started per session come from the separate concurrent run with JFR virtual-thread events enabled (<code>raw/tables-2026-12d-threads.md</code>); the 1.05 in the other five columns is the harness's own worker thread.</p>
 </section>
 
 <section>
@@ -445,36 +445,36 @@ footer a:hover { color: var(--sail-accent); border-color: var(--sail-accent); }
 
 <section>
   <p class="eyebrow"><span class="sig">§ 05</span> · Serial Baseline</p>
-  <h2>Single: 220 sessions one at a time, median of three runs</h2>
+  <h2>Single: 2,500 sessions one at a time (80/20 mix), median of three randomized runs</h2>
   <div class="scroll"><table>
     <tr><th>Metric</th><th class="h">Helios</th><th>LangChain4j</th><th>Google ADK</th><th>Spring AI</th><th>LangGraph4j</th><th>Embabel</th></tr>
-    <tr><td>Sessions per minute</td><td class="h">32,353</td><td class="best">32,432</td><td>22,411</td><td>20,561</td><td>12,766</td><td>14,379</td></tr>
-    <tr><td>Short session p50 (ms)</td><td class="h">0.82</td><td class="best">0.59</td><td>0.94</td><td>1.00</td><td>0.96</td><td>1.85</td></tr>
-    <tr><td>Short session p99 (ms)</td><td class="h best">1.56</td><td>2.53</td><td>1.93</td><td>2.39</td><td>2.53</td><td>5.12</td></tr>
-    <tr><td>Long session p50 (ms)</td><td class="h">12.1</td><td class="best">10.8</td><td>17.6</td><td>21.3</td><td>38.9</td><td>24.2</td></tr>
-    <tr><td>Long session p99 (ms)</td><td class="h best">16.1</td><td>24.9</td><td>23.3</td><td>33.8</td><td>48.9</td><td>35.3</td></tr>
-    <tr><td>CPU per session (ms)</td><td class="h best">2.77</td><td class="best">2.77</td><td>3.18</td><td>4.18</td><td>5.73</td><td>5.50</td></tr>
-    <tr><td>Allocated per session (MiB)</td><td class="h best">1.21</td><td>1.88</td><td>2.97</td><td>4.27</td><td>6.80</td><td>6.64</td></tr>
-    <tr><td>Retained heap after full GC (MiB)</td><td class="h">9.36</td><td>9.63</td><td>37.5</td><td>35.1</td><td class="best">9.34</td><td>58.6</td></tr>
-    <tr><td>Peak RSS (MiB)</td><td class="h">498</td><td class="best">439</td><td>929</td><td>1,103</td><td>508</td><td>772</td></tr>
-    <tr><td>GC pause per 1,000 sessions (ms)</td><td class="h best">17.7</td><td>23.7</td><td>54.8</td><td>63.5</td><td>47.2</td><td>105</td></tr>
-    <tr><td>Peak platform threads</td><td class="h">46</td><td>49</td><td class="best">29</td><td>109</td><td>47</td><td>64</td></tr>
+    <tr><td>Sessions per minute</td><td class="h">17,687</td><td class="best">19,667</td><td>12,320</td><td>10,043</td><td>5,940</td><td>8,537</td></tr>
+    <tr><td>Short session p50 (ms)</td><td class="h">0.80</td><td class="best">0.57</td><td>1.04</td><td>1.14</td><td>1.15</td><td>1.97</td></tr>
+    <tr><td>Short session p99 (ms)</td><td class="h">3.45</td><td class="best">2.67</td><td>3.47</td><td>4.03</td><td>4.04</td><td>5.41</td></tr>
+    <tr><td>Long session p50 (ms)</td><td class="h best">11.5</td><td>11.8</td><td>18.8</td><td>23.3</td><td>43.5</td><td>25.1</td></tr>
+    <tr><td>Long session p99 (ms)</td><td class="h">28.5</td><td class="best">21.8</td><td>30.2</td><td>45.7</td><td>62.7</td><td>41.4</td></tr>
+    <tr><td>CPU per session (ms)</td><td class="h">3.71</td><td class="best">2.96</td><td>4.75</td><td>6.46</td><td>9.45</td><td>7.30</td></tr>
+    <tr><td>Allocated per session (MiB)</td><td class="h best">2.12</td><td>3.69</td><td>5.30</td><td>8.04</td><td>14.0</td><td>12.0</td></tr>
+    <tr><td>Retained heap after full GC (MiB)</td><td class="h best">9.22</td><td>9.60</td><td>48.6</td><td>40.6</td><td>9.30</td><td>59.0</td></tr>
+    <tr><td>Peak RSS (MiB)</td><td class="h">507</td><td class="best">439</td><td>829</td><td>995</td><td>619</td><td>797</td></tr>
+    <tr><td>GC pause per 1,000 sessions (ms)</td><td class="h best">13.9</td><td>26.5</td><td>84.1</td><td>108</td><td>86.8</td><td>128</td></tr>
+    <tr><td>Peak platform threads</td><td class="h">48</td><td>49</td><td class="best">29</td><td>109</td><td>47</td><td>65</td></tr>
   </table></div>
-  <p class="note">With no concurrency, LangChain4j has a 0.23 ms lower median on short sessions and 1.3 ms lower median on long sessions; Helios matches it on CPU per session (2.77 ms), cuts allocation by 36%, and delivers lower p99 latency on both short and long sessions.</p>
+  <p class="note">With no concurrency (2,000 short + 500 long sessions per run), LangChain4j leads on serial throughput, CPU per session (2.96 ms vs 3.71 ms), short p50/p99, and long p99; Helios edges out LangChain4j on long p50 (11.5 ms vs 11.8 ms), cuts allocation by 43% (2.12 vs 3.69 MiB), and cuts GC pause time by 48% (13.9 vs 26.5 ms/1k).</p>
 </section>
 
 <section>
   <p class="eyebrow"><span class="sig">§ 06</span> · Resilience</p>
   <h2>Fault behaviour</h2>
-  <p>One session per scenario, run against the same scripted server (<code>raw/runs-2026-12d/*-smoke-faults-1.sessions.jsonl</code>). A hang means no terminal result within the 3-minute cap.</p>
+  <p>One session per scenario, run against the same scripted server (<code>raw/runs-2026-12d/*-smoke-faults-1.sessions.jsonl</code>). These tests measure each framework's built-in safeguards (no custom external timeout or retry wrappers). A hang means no terminal result within the 3-minute cap.</p>
   <div class="scroll"><table class="text">
     <tr><th>Fault</th><th class="h">Helios</th><th>LangChain4j</th><th>Google ADK</th><th>Spring AI</th><th>LangGraph4j</th><th>Embabel</th></tr>
-    <tr><td>Stream stalls mid-response (2 s limit)</td><td class="h best">Error after 2.01 s</td><td class="bad">Hang (180 s)</td><td class="best">Error after 2.01 s</td><td class="best">Error after 2.01 s</td><td class="bad">Hang (180 s)</td><td class="bad">Hang (180 s)</td></tr>
-    <tr><td>HTTP 529 overloaded, then success</td><td class="h best">Success (1.19 s)</td><td class="bad">Fails (4.9 ms), no retry when streaming</td><td class="best">Success (433 ms)</td><td class="best">Success (425 ms)</td><td class="bad">Fails (11.0 ms), no retry when streaming</td><td class="best">Success (428 ms)</td></tr>
-    <tr><td>Cancel mid-stream</td><td class="h best">Cancelled in 4.5 ms</td><td class="best">Cancelled in 2.8 ms</td><td class="warn">Cancelled in 106 ms</td><td class="warn">Cancelled in 2.00 s</td><td class="best">Cancelled in 2.9 ms</td><td class="bad">Hang (180 s)</td></tr>
+    <tr><td>Stream stalls mid-response (2 s limit)</td><td class="h best">Error after 2.01 s</td><td class="bad">Hang (180 s)</td><td class="best">Error after 2.01 s</td><td class="best">Error after 2.01 s</td><td class="bad">Hang (180 s)</td><td class="bad">Hang (180 s, blocking)</td></tr>
+    <tr><td>HTTP 529 overloaded, then success</td><td class="h best">Success (1.19 s)</td><td class="bad">Fails (4.9 ms), no retry when streaming</td><td class="best">Success (433 ms)</td><td class="best">Success (425 ms)</td><td class="bad">Fails (11.0 ms), no retry when streaming</td><td class="best">Success (479 ms)</td></tr>
+    <tr><td>Cancel mid-stream</td><td class="h best">Cancelled in 4.5 ms</td><td class="best">Cancelled in 2.8 ms</td><td class="warn">Cancelled in 106 ms</td><td class="warn">Cancelled in 2.00 s</td><td class="best">Cancelled in 2.9 ms</td><td class="bad">Hang (180 s, blocking)</td></tr>
     <tr><td>Tool never returns (5 s cap)</td><td class="h best">Success after 5.01 s timeout</td><td class="bad">Hang (180 s)</td><td class="bad">Hang (180 s)</td><td class="bad">Hang (180 s)</td><td class="bad">Hang (180 s)</td><td class="bad">Hang (180 s)</td></tr>
   </table></div>
-  <p class="note">Helios's stall timeout is a true per-chunk stream idle clock (<code>SseReader</code>). Google ADK and Spring AI both delegate to Anthropic's Java SDK (<code>AnthropicOkHttpClient</code>), where <code>timeout(Duration)</code> sets a whole-request deadline rather than an idle clock — so a slow-but-active stream longer than the timeout would also be aborted. LangGraph4j's cancel stops the graph iterator; whether the underlying HTTP stream closes immediately was not measured.</p>
+  <p class="note">Helios's stall timeout is a true per-chunk stream idle clock (<code>SseReader</code>). Google ADK and Spring AI both delegate to Anthropic's Java SDK (<code>AnthropicOkHttpClient</code>), where <code>timeout(Duration)</code> sets a whole-request deadline rather than an idle clock — so a slow-but-active stream longer than the timeout would also be aborted. Embabel's typed-object path uses blocking JSON rather than SSE streaming: against a held blocking HTTP response with <code>LlmOptions.withTimeout(2s)</code>, attempt 1 times out after 2 s, but Embabel's default nested retries (10 data-binding × 5 action retries) exceed the 180 s cap and leave parked threads behind; on <code>cancel</code>, there is no mid-stream text event to trigger cancellation while the blocking response is held open. LangGraph4j's cancel stops the graph iterator; whether the underlying HTTP stream closes immediately was not measured.</p>
 </section>
 
 <section>
@@ -518,7 +518,7 @@ footer a:hover { color: var(--sail-accent); border-color: var(--sail-accent); }
   <h2>Where Helios still trades off</h2>
   <ul>
     <li><strong>Minimum JDK 25</strong> narrows who can adopt Helios compared with JDK 17 (LangChain4j, Google ADK, Spring AI, LangGraph4j) or JDK 21 (Embabel).</li>
-    <li><strong>Single-threaded median latency:</strong> when running one session at a time, LangChain4j's short-session p50 is 0.59 ms vs Helios's 0.82 ms (long p50: 10.8 ms vs 12.1 ms), reflecting Helios's session lifecycle, virtual-thread dispatch, and schema validation. Helios still has lower p99 latency and 36% less allocation.</li>
+    <li><strong>Single-threaded latency and CPU:</strong> when running one session at a time (2,500 sessions, 80/20 mix), LangChain4j leads on short-session p50/p99 (0.57 / 2.67 ms vs Helios's 0.80 / 3.45 ms), long-session p99 (21.8 ms vs 28.5 ms), and serial CPU per session (2.96 ms vs 3.71 ms), reflecting Helios's session lifecycle, virtual-thread dispatch, and JSON Schema validation. Helios still edges out LangChain4j on long p50 (11.5 ms vs 11.8 ms) and cuts serial allocation by 43% and GC pause time by 48%.</li>
     <li><strong>Virtual threads per session:</strong> Helios starts 29.4 virtual threads per session (down from 270 in 3.1.0), compared with ~1 (the harness worker) in the other five frameworks. It is cheap at runtime when JFR virtual-thread events are off, and produced only 1 single pinning event across 3,211,074 Helios soak sessions (median 0), but it shows up if you enable continuous JFR virtual-thread tracing.</li>
     <li><strong>Platform threads vs Google ADK:</strong> Google ADK holds a remarkably flat 52 peak platform threads under 50-way concurrency (RxJava3 + OkHttp), whereas Helios peaks at 119 during a 10-minute soak (mostly Java's <code>HttpClient</code> selector/pool and ForkJoin carrier threads) before draining back to 14 on close.</li>
     <li><strong>Retained heap vs LangGraph4j:</strong> LangGraph4j retains 12.3 MiB after full GC compared with Helios's 15.0 MiB and LangChain4j's 15.4 MiB — a 2.7 MiB difference, well below Google ADK (65.7 MiB), Embabel (68.1 MiB), and Spring AI (80.8 MiB).</li>

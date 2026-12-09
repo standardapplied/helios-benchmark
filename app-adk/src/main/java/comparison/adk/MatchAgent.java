@@ -154,7 +154,14 @@ public final class MatchAgent implements Agent {
       try {
         var answer = JSON.readValue(finalText, Recommendation.class);
         done.complete(
-            new Outcome("Success", true, answer.shortlist().size(), modelCalls.get(), toolResults.get(), null));
+            new Outcome(
+                "Success",
+                true,
+                answer.shortlist().size(),
+                modelCalls.get(),
+                toolResults.get(),
+                null,
+                answer.shortlist()));
       } catch (Exception e) {
         done.complete(ended("Error:" + e.getClass().getSimpleName(), e.toString()));
       }

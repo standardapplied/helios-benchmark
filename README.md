@@ -1,7 +1,8 @@
 # Java agent framework benchmark
 
 One agent, written once per framework, run on one identical workload against a scripted Anthropic
-Messages API server on localhost, so the numbers measure the framework, not a model.
+Messages API server on localhost, so the numbers measure framework and provider-client overhead,
+not model inference time.
 
 | Module | Framework |
 |---|---|
@@ -35,13 +36,14 @@ the standalone HTML report in [`report.html`](report.html), or the raw `median (
 
 ## Workloads
 
-- `single`: 220 sessions one at a time, 80% short (3 model calls, 2 tool calls) and 20% long
-  (25 model calls, 40 tool calls).
+- `single`: 2,500 sessions one at a time (configurable via `-DsingleSessions`), 80% short
+  (3 model calls, 2 tool calls) and 20% long (25 model calls, 40 tool calls).
 - `concurrent`: 1,000 sessions, 50 at a time, same 80/20 mix.
 - `soak`: a fixed time (`-DsoakSeconds=600`), 50 at a time, for steady-state throughput, CPU,
   allocation, live heap, and GC per session.
-- `faults`: a stalled stream (2 s), an HTTP 529 followed by success, mid-stream cancellation, and
-  a tool that never returns (5 s cap); each framework must end every session cleanly within 3 min.
+- `faults`: a stalled stream/response (2 s), an HTTP 529 followed by success, mid-stream
+  cancellation, and a tool that never returns (5 s cap); tests built-in framework safeguards (not
+  custom external wrappers), and each framework must end every session cleanly within 3 min.
 
 ## Running
 
@@ -54,16 +56,20 @@ Java 25, Maven 3.9, Linux. Runs need nothing else on the machine (no live LLM AP
 python3 analyze.py raw/runs-2026-12d         # median (min–max) tables
 ```
 
-`run-matrix2.sh` sets loopback ACKs immediate (`ip route ... quickack 1`, needs passwordless
-sudo) for the duration and restores them. Without it, a client that writes a request in more than
-one TCP segment with Nagle on waits about 41 ms per request for the server's delayed ACK, an
-artefact of plain HTTP on loopback that would be charged to the frameworks built on OkHttp.
-Measured runs pass `-DnoVirtualThreadEvents=true`: recording virtual-thread events taxes the
-framework that uses virtual threads; one extra concurrent run per framework with them on gives the
-thread counts (`*-threads`). Each measured workload (`single`, `concurrent`, `soak`, `reliability`)
-runs a 10-second mixed short+long warm-up (at least 200 sessions) before sampling starts, and
-`RunStats` aggregates latencies in a fixed-size log-linear histogram so the harness retains zero
-per-session objects in heap during a soak.
+`run-matrix2.sh` shuffles framework order within each round and sets loopback ACKs immediate
+(`ip route ... quickack 1`, needs passwordless sudo) for the duration and restores them. Without
+it, a client that writes a request in more than one TCP segment with Nagle on waits about 41 ms per
+request for the server's delayed ACK, an artefact of plain HTTP on loopback that would be charged
+to the frameworks built on OkHttp. Measured runs pass `-DnoVirtualThreadEvents=true`: recording
+virtual-thread events taxes the framework that uses virtual threads; one extra concurrent run per
+framework with them on gives the thread counts (`*-threads`). Each measured workload (`single`,
+`concurrent`, `soak`, `reliability`) runs a 10-second mixed short+long warm-up (at least 200
+sessions) before sampling starts. `RunStats` aggregates latencies in a fixed-size log-linear
+histogram with zero per-session heap retention and enforces work equivalence on every normal
+session (exact tool count, at least the expected model calls, and exact expected shortlist IDs).
+Soak live-heap trajectories are captured passively from JFR `jdk.GCHeapSummary` after natural GCs
+without calling `System.gc()` mid-soak (`-DsampleSoakHeapGc=true` opts into explicit periodic
+full-GC sampling).
 
 To measure a Helios change against the release the app builds with, build the changed modules'
 jars into a folder and run `./ab-soak.sh <jarsDir> <outDir>`: one smoke run, then three 3-minute

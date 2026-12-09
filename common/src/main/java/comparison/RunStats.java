@@ -27,6 +27,8 @@ final class RunStats implements AutoCloseable {
   private int sessions;
   private long unexpected;
   private long modelCalls;
+  private long toolResults;
+  private long retriedModelCalls;
 
   RunStats(String workload, Path jsonlPath) throws IOException {
     this.workload = workload;
@@ -36,9 +38,16 @@ final class RunStats implements AutoCloseable {
   synchronized void record(String script, String session, Agent.Outcome outcome, long nanos) {
     sessions++;
     modelCalls += outcome.modelCalls();
+    toolResults += outcome.toolResults();
+    if (!workload.contains("faults")) {
+      var expectedCalls = Scripts.modelCalls(script);
+      if (outcome.modelCalls() > expectedCalls) {
+        retriedModelCalls += outcome.modelCalls() - expectedCalls;
+      }
+    }
     var terminalKey = script + ":" + outcome.terminal() + (outcome.parsed() ? "+parsed" : "");
     terminals.merge(terminalKey, 1, Integer::sum);
-    if (isUnexpected(outcome)) {
+    if (isUnexpected(script, outcome)) {
       unexpected++;
     }
     all.record(nanos);
@@ -53,11 +62,15 @@ final class RunStats implements AutoCloseable {
     }
   }
 
-  private boolean isUnexpected(Agent.Outcome outcome) {
+  private boolean isUnexpected(String script, Agent.Outcome outcome) {
     if (workload.contains("faults")) {
       return outcome.terminal().startsWith("HANG") || outcome.terminal().startsWith("Exception");
     }
-    return !(outcome.terminal().equals("Success") && outcome.parsed() && outcome.shortlist() >= 3);
+    return !(outcome.terminal().equals("Success")
+        && outcome.parsed()
+        && Scripts.EXPECTED_SHORTLIST.equals(outcome.shortlistIds())
+        && outcome.toolResults() == Scripts.toolCalls(script)
+        && outcome.modelCalls() >= Scripts.modelCalls(script));
   }
 
   int sessions() {
@@ -70,6 +83,14 @@ final class RunStats implements AutoCloseable {
 
   long modelCalls() {
     return modelCalls;
+  }
+
+  long toolResults() {
+    return toolResults;
+  }
+
+  long retriedModelCalls() {
+    return retriedModelCalls;
   }
 
   Map<String, Object> terminals() {

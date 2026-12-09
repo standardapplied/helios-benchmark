@@ -166,6 +166,7 @@ final class Probe {
     var pinned = 0;
     var pinnedTime = Duration.ZERO;
     var vthreadDeltas = new TreeMap<Long, long[]>();
+    var postGcHeapByMinute = new TreeMap<Long, Long>();
     long started = 0;
     var pinnedStacks = new TreeMap<String, Integer>();
     try (var file = new RecordingFile(jfrFile)) {
@@ -180,6 +181,13 @@ final class Probe {
             if (!"System.gc()".equals(e.getString("cause"))) {
               gcCount++;
               gcPause = gcPause.plus(e.getDuration("sumOfPauses"));
+            }
+          }
+          case "jdk.GCHeapSummary" -> {
+            if ("After GC".equals(e.getString("when"))) {
+              var minute = Duration.between(start, t).toSeconds() / 60;
+              var used = e.getLong("heapUsed");
+              postGcHeapByMinute.merge(minute, used, Math::min);
             }
           }
           case "jdk.VirtualThreadPinned" -> {
@@ -210,6 +218,7 @@ final class Probe {
     m.put("pinnedStacks", pinnedStacks);
     m.put("peakVirtualThreads", peak);
     m.put("virtualThreadsStarted", started);
+    m.put("postGcHeapByMinute", List.copyOf(postGcHeapByMinute.values()));
     return m;
   }
 

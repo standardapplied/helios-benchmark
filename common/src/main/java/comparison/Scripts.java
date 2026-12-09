@@ -24,6 +24,7 @@ public final class Scripts {
 
   public static final String VIEWER = "p007";
   public static final String HANG_QUERY = "__hang__";
+  public static final List<String> EXPECTED_SHORTLIST = List.of("p012", "p101", "p230");
 
   private static final Pattern MARKER = Pattern.compile("\\[\\[step (\\w+) (\\w+) (-?\\d+)\\]\\]");
 
@@ -88,6 +89,11 @@ public final class Scripts {
   /** Number of tool calls {@code script} makes. */
   public static int toolCalls(String script) {
     return turns(script, "s0").stream().mapToInt(t -> t.calls().size()).sum();
+  }
+
+  /** Number of model calls {@code script} makes in a normal run. */
+  public static int modelCalls(String script) {
+    return turns(script, "s0").size();
   }
 
   private static List<Turn> shortTurns(String session) {

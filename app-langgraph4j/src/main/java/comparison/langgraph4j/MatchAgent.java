@@ -135,7 +135,8 @@ public final class MatchAgent implements Agent {
         answer == null ? 0 : answer.shortlist().size(),
         (int) messages.stream().filter(AiMessage.class::isInstance).count(),
         (int) messages.stream().filter(ToolExecutionResultMessage.class::isInstance).count(),
-        detail);
+        detail,
+        answer == null ? List.of() : answer.shortlist());
   }
 
   private static Throwable rootCause(Throwable e) {
